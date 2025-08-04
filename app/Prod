@@ -1,0 +1,69 @@
+# Project: AI-Powered Test Case Generator for Insurance Domain
+# Purpose: Production-ready, scalable API for generating test cases using LLM agents
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
+import os
+from crewai import Agent, Task, Crew
+import litellm
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
+# Configure LLM Provider
+litellm.api_key = os.getenv("OPENROUTER_API_KEY")
+litellm.model = "openrouter/openai/gpt-4"
+
+# Initialize FastAPI app
+app = FastAPI(
+    title="Insurance Test Case Generator",
+    description="An AI-powered API to generate domain-specific test cases using LLM agents",
+    version="1.0.0"
+)
+
+# Input Schema
+class TestCaseRequest(BaseModel):
+    prompt: str
+
+# Agent Definition
+def get_testcase_agent():
+    return Agent(
+        role='Senior QA Automation Engineer specialized in Duck Creek and Origami Risk',
+        goal='Generate detailed, structured test cases for the insurance domain that follow real-world industry standards.',
+        backstory='You are a highly experienced QA engineer who has tested multiple enterprise-level policy management systems using Duck Creek and Origami. You understand workflows like creating quotes, submitting proposals, issuing policies, handling claims, and more.',
+        verbose=True
+    )
+
+# Task Definition
+def get_task(prompt: str, agent: Agent):
+    return Task(
+        description=f"Generate a comprehensive test case for the prompt: '{prompt}'. Include test steps, expected results, and edge cases.",
+        agent=agent,
+        verbose=True
+    )
+
+# Crew Definition
+def get_crew(task: Task):
+    return Crew(
+        agents=[task.agent],
+        tasks=[task],
+        verbose=True
+    )
+
+# API Endpoint
+@app.post("/generate-testcase", response_class=PlainTextResponse)
+def generate_testcase(request: TestCaseRequest):
+    try:
+        agent = get_testcase_agent()
+        task = get_task(request.prompt, agent)
+        crew = get_crew(task)
+        result = crew.kickoff()
+
+        if isinstance(result, dict):
+            return result.get("output", str(result))
+
+        return str(result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
